@@ -16,7 +16,7 @@ Docker image.
 
 - Kubernetes >= 1.19
 - Helm >= 3.8
-- Linux/amd64 nodes for the upstream Typemill v2.28.2 image
+- Linux/amd64 nodes for the upstream Typemill v2.28.3 image
 - (Optional) An Ingress controller for external access
 - (Optional) A StorageClass for persistent storage
 
@@ -186,12 +186,12 @@ The following table lists the configurable parameters of the Typemill chart and 
 
 #### Image digest pinning
 
-The default Typemill image is pinned to the verified v2.28.2 manifest digest. When `image.digest` is set, it takes precedence over `image.tag`. To use a custom tag, clear the digest explicitly:
+The default Typemill image is pinned to the verified v2.28.3 manifest digest. When `image.digest` is set, it takes precedence over `image.tag`. To use a custom tag, clear the digest explicitly:
 
 ```yaml
 image:
   repository: kixote/typemill
-  tag: v2.28.2
+  tag: v2.28.3
   digest: ""
 ```
 
@@ -469,6 +469,30 @@ Each Typemill user still has to agree to the selected AI provider in the Kixote 
 
 ## Upgrading
 
+### Typemill v2.28.3 / Chart 2.4.3
+
+This security update pins Typemill v2.28.3 to
+`sha256:09fb12d4cb50e481ceb087886f04b39ce1028bbf7bd485a1e99657995a2ee7ba`
+(Linux/amd64, PHP 8.5.13/Apache). Upstream switched its Dockerfile from PHP
+8.5.12 to the floating `php:8.5-apache-trixie` base to include the November 19 PHP
+security fixes. The chart continues to pin the resulting image by digest, so a
+later PHP patch requires a reviewed image update.
+
+Upstream also updates Composer and npm dependencies, including PHPMailer 7.2.0,
+Slim PSR-7 1.8.1 and Laravel Serializable Closure 2.2.0. The runtime regression
+checks these installed PHP libraries, PHP 8.5.13 and the image identity alongside
+real setup/login and an upgrade from chart 2.4.2 with an existing administrator.
+
+Existing Helm values, port 80, all seven persistent paths, Cyanine 2.5.1, the
+native password/theme fixes and the historical migration source remain
+compatible. Back up the PVC and review explicit image pins before upgrading;
+prefer `--reset-then-reuse-values` with Helm 3.14+. The password recovery FQDN
+requirement and guidance for already missing password hashes below still apply.
+
+See the [upstream release](https://github.com/typemill/typemill/releases/tag/v2.28.3),
+[source comparison](https://github.com/typemill/typemill/compare/v2.28.2...v2.28.3)
+and [validation report](../../docs/operations/typemill-v2283-validation-2026-11-29.md).
+
 ### Typemill v2.28.2 / Chart 2.4.2
 
 This hotfix pins Typemill v2.28.2 to
@@ -696,7 +720,7 @@ supplied release values are reapplied:
 ```bash
 helm repo update
 helm upgrade my-typemill typemill/typemill \
-  --version 2.4.2 \
+  --version 2.4.3 \
   --reset-then-reuse-values
 ```
 
@@ -706,13 +730,13 @@ values file and command-line override instead:
 ```bash
 helm repo update
 helm upgrade my-typemill typemill/typemill \
-  --version 2.4.2 \
+  --version 2.4.3 \
   --reset-values \
   --values my-values.yaml
 ```
 
 Review `helm get values my-typemill` first. If `image.digest` was explicitly configured,
-replace it with the v2.28.2 digest or intentionally keep the custom pin.
+replace it with the v2.28.3 digest or intentionally keep the custom pin.
 
 Chart 2.0.0 is a major chart release because it makes previously unsafe or
 unsupported configurations explicit: Typemill is restricted to one replica,
@@ -731,7 +755,7 @@ When overriding the application with a mutable tag, clear the default digest as 
 
 ```bash
 helm upgrade my-typemill typemill/typemill \
-  --set image.tag=v2.28.2 \
+  --set image.tag=v2.28.3 \
   --set image.digest=
 ```
 
