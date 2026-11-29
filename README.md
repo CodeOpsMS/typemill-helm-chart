@@ -61,6 +61,16 @@ helm install typemill typemill/typemill -f my-values.yaml --namespace typemill -
 
 See [charts/typemill/README.md](charts/typemill/README.md) for the full parameter reference.
 
+## Typemill v2.28.3 / Chart 2.4.3
+
+Security update with PHP 8.5.13 and refreshed upstream libraries. The verified
+image remains pinned by digest even though the upstream Dockerfile now uses the
+floating PHP 8.5 base tag. Existing values, Cyanine themes and persistent data
+remain compatible.
+
+See the [upgrade notes](charts/typemill/README.md#typemill-v2283--chart-243) and
+[validation report](docs/operations/typemill-v2283-validation-2026-11-29.md).
+
 ## Typemill v2.28.2 / Chart 2.4.2
 
 Fixes loss of the initial administrator password during setup and preserves stored

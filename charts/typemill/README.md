@@ -469,6 +469,30 @@ Each Typemill user still has to agree to the selected AI provider in the Kixote 
 
 ## Upgrading
 
+### Typemill v2.28.3 / Chart 2.4.3
+
+This security update pins Typemill v2.28.3 to
+`sha256:09fb12d4cb50e481ceb087886f04b39ce1028bbf7bd485a1e99657995a2ee7ba`
+(Linux/amd64, PHP 8.5.13/Apache). Upstream switched its Dockerfile from PHP
+8.5.12 to the floating `php:8.5-apache-trixie` base to include the November 19 PHP
+security fixes. The chart continues to pin the resulting image by digest, so a
+later PHP patch requires a reviewed image update.
+
+Upstream also updates Composer and npm dependencies, including PHPMailer 7.2.0,
+Slim PSR-7 1.8.1 and Laravel Serializable Closure 2.2.0. The runtime regression
+checks these installed PHP libraries, PHP 8.5.13 and the image identity alongside
+real setup/login and an upgrade from chart 2.4.2 with an existing administrator.
+
+Existing Helm values, port 80, all seven persistent paths, Cyanine 2.5.1, the
+native password/theme fixes and the historical migration source remain
+compatible. Back up the PVC and review explicit image pins before upgrading;
+prefer `--reset-then-reuse-values` with Helm 3.14+. The password recovery FQDN
+requirement and guidance for already missing password hashes below still apply.
+
+See the [upstream release](https://github.com/typemill/typemill/releases/tag/v2.28.3),
+[source comparison](https://github.com/typemill/typemill/compare/v2.28.2...v2.28.3)
+and [validation report](../../docs/operations/typemill-v2283-validation-2026-11-29.md).
+
 ### Typemill v2.28.2 / Chart 2.4.2
 
 This hotfix pins Typemill v2.28.2 to
