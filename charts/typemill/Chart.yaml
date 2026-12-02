@@ -4,8 +4,8 @@ description: >-
   Helm chart for Typemill - a lightweight open-source flat-file CMS
   for creating websites and eBooks from Markdown.
 type: application
-version: 2.4.3
-appVersion: "v2.28.3"
+version: 2.4.4
+appVersion: "v2.29.0"
 kubeVersion: ">=1.19.0-0"
 keywords:
   - typemill
@@ -27,13 +27,13 @@ icon: https://typemill.net/media/live/typemill-hero-1.png
 annotations:
   artifacthub.io/license: MIT
   artifacthub.io/category: integration-delivery
-  artifacthub.io/containsSecurityUpdates: "true"
+  artifacthub.io/containsSecurityUpdates: "false"
   artifacthub.io/changes: |
-    - kind: security
-      description: Update Typemill to v2.28.3 with PHP 8.5.13 and refreshed upstream libraries
+    - kind: changed
+      description: Update Typemill to v2.29.0
   artifacthub.io/images: |
     - name: typemill
-      image: kixote/typemill:v2.28.3
+      image: kixote/typemill:v2.29.0
     - name: typemill-cyanine-v226-migration
       image: kixote/typemill:v2.26.0
     - name: yq
