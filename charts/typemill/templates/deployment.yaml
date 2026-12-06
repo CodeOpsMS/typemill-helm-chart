@@ -74,6 +74,9 @@
 {{- $compatibilityVersion = .Chart.AppVersion -}}
 {{- end -}}
 {{- $runCyanineV2271 := and $cyanineV2271Enabled (has $compatibilityVersion (list "v2.27.1" "v2.28.0")) -}}
+{{- $reviewedRootInit := has .Values.image.digest (list "sha256:01c8223476b9c23017a4e38bdcdd5ed75d6d6086f31d16dc352477fc54a471e3" "sha256:ee8d29373681a22a6bbce3f0f16f4fcfe3b145fd5c9e391bce71ec674dbec124") -}}
+{{- $officialV229Tag := and (not .Values.image.digest) (eq .Values.image.repository "kixote/typemill") (eq $compatibilityVersion "v2.29.0") -}}
+{{- $useRootInit := and .Values.persistence.enabled (or $reviewedRootInit $officialV229Tag) -}}
 {{- $typemillValues := .Values.typemill | default dict -}}
 {{- $proxyDetection := false -}}
 {{- if hasKey $typemillValues "proxyDetection" -}}
@@ -250,6 +253,12 @@ spec:
                     fi
                     return
                     ;;
+                  cyanine.yaml:d6020a19b09fb5363d77e0041ca3ea72e0c2046f919512810990930f37bb7eec)
+                    if [ "$mode" = "scan" ]; then
+                      echo "Cyanine v2.26 migration: ${relative_path} matches reviewed v2.29.0 stock; preserving."
+                    fi
+                    return
+                    ;;
                 esac
                 if [ "$current_sha" != "$old_sha" ]; then
                   if ! mark_modified "preserving customized ${relative_path}; apply the upstream v2.26 security changes manually."; then
@@ -333,6 +342,33 @@ spec:
               subPath: themes
         {{- end }}
         {{- if .Values.ai.enabled }}
+        - name: ai-defaults
+          image: {{ include "typemill.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - sh
+            - -ec
+            - |
+              cp /var/www/html/system/typemill/settings/defaults.yaml /work/ai/defaults.yaml
+              # Writing secrets before the first start would suppress the image's settings seed.
+              key=/work/settings/public_key.pem
+              if [ ! -e "$key" ] && [ ! -L "$key" ] && [ -f /var/www/html/settings.default/public_key.pem ]; then
+                cp /var/www/html/settings.default/public_key.pem "$key"
+              fi
+          {{- with .Values.ai.initContainer.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.ai.initContainer.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: ai-defaults
+              mountPath: /work/ai
+            - name: typemill-data
+              mountPath: /work/settings
+              subPath: settings
         - name: ai-config
           image: {{ include "typemill.aiInitImage" . | quote }}
           imagePullPolicy: {{ .Values.ai.initContainer.image.pullPolicy }}
@@ -340,9 +376,7 @@ spec:
             - sh
             - -ec
             - |
-              mkdir -p /work/settings
-              touch /work/settings/settings.yaml /work/settings/secrets.yaml
-              yq eval -i '.ai_adapter = strenv(TYPEMILL_AI_ADAPTER) |
+              yq eval -n '.ai_adapter = strenv(TYPEMILL_AI_ADAPTER) |
                 .ai_base_url = strenv(TYPEMILL_AI_BASE_URL) |
                 .ai_model = strenv(TYPEMILL_AI_MODEL) |
                 .ai_provider_name = strenv(TYPEMILL_AI_PROVIDER_NAME) |
@@ -350,7 +384,32 @@ spec:
                 .aitemperature = strenv(TYPEMILL_AI_TEMPERATURE) |
                 .aioutputtoken = strenv(TYPEMILL_AI_OUTPUT_TOKENS) |
                 .aitimeout = strenv(TYPEMILL_AI_TIMEOUT_SECONDS) |
-                .ai_reasoning_effort = strenv(TYPEMILL_AI_REASONING_EFFORT)' /work/settings/settings.yaml
+                .ai_reasoning_effort = strenv(TYPEMILL_AI_REASONING_EFFORT)' > /work/ai/provider.yaml
+              merge_provider='. *= load("/work/ai/provider.yaml")'
+              yq eval -i "$merge_provider" /work/ai/defaults.yaml
+
+              # The setup wizard needs empty user settings and replaces them on completion.
+              # Pod-local defaults supply the provider both before and immediately after setup.
+              settings=/work/settings/settings.yaml
+              users=
+              if [ -d /work/settings/users ]; then
+                users=$(ls -A /work/settings/users)
+              fi
+              if [ -n "$users" ]; then
+                touch "$settings"
+                yq eval -i "$merge_provider" "$settings"
+              elif [ -s "$settings" ]; then
+                # Recognize the complete AI-only file written by the previous chart.
+                stored_keys=$(yq eval '(. // {}) | keys | sort | @json' "$settings")
+                provider_keys=$(yq eval 'keys | sort | @json' /work/ai/provider.yaml)
+                if [ "$stored_keys" = "$provider_keys" ]; then
+                  yq eval -i '{}' "$settings"
+                elif [ "$stored_keys" != '[]' ]; then
+                  yq eval -i "$merge_provider" "$settings"
+                fi
+              fi
+              umask 077
+              touch /work/settings/secrets.yaml
               if [ -n "${TYPEMILL_AI_API_KEY:-}" ]; then
                 yq eval -i '.ai_api_key = strenv(TYPEMILL_AI_API_KEY)' /work/settings/secrets.yaml
                 yq eval -i 'del(.chatgptKey, .claudeKey)' /work/settings/secrets.yaml
@@ -392,6 +451,8 @@ spec:
             {{- toYaml . | nindent 12 }}
           {{- end }}
           volumeMounts:
+            - name: ai-defaults
+              mountPath: /work/ai
             - name: typemill-data
               mountPath: /work/settings
               subPath: settings
@@ -405,7 +466,18 @@ spec:
           {{- end }}
           image: {{ include "typemill.image" . | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          {{- if $runCyanineV2271 }}
+          {{- if $useRootInit }}
+          args:
+            - /bin/sh
+            - -ec
+            - |
+              init=/var/www/html/docker-utils/init-server
+              echo "9ed786e07007591907ef10ada13b72ceb3edc41504c38d1dd00e7ff33d99806b  $init" | sha256sum -c -
+              # Only an empty mount root should receive defaults. Keep the image's other
+              # startup steps, including ownership setup and exec of Apache as PID 1.
+              startup=$(sed 's/ -type d -empty / -maxdepth 0 -type d -empty /' "$init")
+              exec /bin/sh -c "$startup"
+          {{- else if $runCyanineV2271 }}
           # Keep the image's docker-php-entrypoint and original server startup.
           # The guarded correction changes only the ephemeral application layer.
           args:
@@ -461,6 +533,12 @@ spec:
           {{- end }}
           {{- if $hasAppVolumes }}
           volumeMounts:
+            {{- if .Values.ai.enabled }}
+            - name: ai-defaults
+              mountPath: /var/www/html/system/typemill/settings/defaults.yaml
+              subPath: defaults.yaml
+              readOnly: true
+            {{- end }}
             {{- if .Values.persistence.enabled }}
             - name: typemill-data
               mountPath: /var/www/html/settings
@@ -501,6 +579,10 @@ spec:
           {{- end }}
       {{- if $hasAppVolumes }}
       volumes:
+        {{- if .Values.ai.enabled }}
+        - name: ai-defaults
+          emptyDir: {}
+        {{- end }}
         {{- if .Values.persistence.enabled }}
         - name: typemill-data
           persistentVolumeClaim:

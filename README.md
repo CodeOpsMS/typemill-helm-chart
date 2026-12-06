@@ -28,7 +28,7 @@ Use it for handbooks, documentations, manuals, web-novels, traditional websites,
 | **Source** | [GitHub](https://github.com/CodeOpsMS/typemill-helm-chart) |
 | **OCI Registry** | `ghcr.io/codeopsms/helm-charts/typemill` |
 
-The upstream `kixote/typemill` image for Typemill v2.28.3 currently supports Linux/amd64.
+The upstream `kixote/typemill` image for Typemill v2.29.0 currently supports Linux/amd64.
 
 ## Prerequisites
 
@@ -60,6 +60,15 @@ helm install typemill typemill/typemill -f my-values.yaml --namespace typemill -
 ```
 
 See [charts/typemill/README.md](charts/typemill/README.md) for the full parameter reference.
+
+## Typemill v2.29.0 / Chart 2.5.0
+
+With `hiderestrictedpageslive` enabled, child pages inherit their folder's access
+restrictions. Sites using BetterSearch, AskTheDocs or MCP should update those
+plugins alongside Typemill. Fresh installations get Cyanine 2.6.0. The chart
+preserves edited content, media and themes across restarts and supports the first
+administrator setup with AI enabled. [Upgrade notes](charts/typemill/README.md#typemill-v2290--chart-250)
+and [upstream announcement](https://typemill.net/news/typemill-2-29-0-second-brain-with-claude-and-typemill).
 
 ## Typemill v2.28.3 / Chart 2.4.3
 

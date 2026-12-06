@@ -8,6 +8,8 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 # Keep the reviewed runtime and upgrade baseline explicit for each image.
 [[ $# == 1 ]] || { echo "Expected one supported Typemill version" >&2; exit 1; }
 VERSION=$1
+CYANINE_VERSION=2.5.1
+CYANINE_STOCK=v2.28.1
 case "$VERSION" in
   2.28.2)
     PHP_EXPECTED=8.5.12
@@ -22,6 +24,15 @@ case "$VERSION" in
     BASELINE_VERSION=2.28.2
     TARGET=sha256:09fb12d4cb50e481ceb087886f04b39ce1028bbf7bd485a1e99657995a2ee7ba
     CHILD=sha256:6ce5de90910e9e9fa4f4bbeaa95f16aed11037b1924197494b7b3d9ac8f3d248
+    ;;
+  2.29.0)
+    PHP_EXPECTED=8.5.13
+    BASELINE=typemill-2.4.3
+    BASELINE_VERSION=2.28.3
+    TARGET=sha256:01c8223476b9c23017a4e38bdcdd5ed75d6d6086f31d16dc352477fc54a471e3
+    CHILD=sha256:ee8d29373681a22a6bbce3f0f16f4fcfe3b145fd5c9e391bce71ec674dbec124
+    CYANINE_VERSION=2.6.0
+    CYANINE_STOCK=v2.29.0
     ;;
   *) echo "Unsupported Typemill version: $VERSION" >&2; exit 1 ;;
 esac
@@ -82,9 +93,10 @@ check_runtime() {
     $v = Symfony\Component\Yaml\Yaml::parseFile("/var/www/html/system/typemill/settings/defaults.yaml")["version"];
     echo "Runtime: Typemill $v, PHP " . PHP_VERSION . "\n";
     if ($v !== getenv("TYPEMILL_CI_VERSION") || PHP_VERSION !== getenv("TYPEMILL_CI_PHP_VERSION")) { exit(1); }
-    if ($v === "2.28.3") {
+    if (in_array($v, ["2.28.3", "2.29.0"], true)) {
       foreach (["laravel/serializable-closure" => "v2.2.0",
-        "phpmailer/phpmailer" => "v7.2.0", "slim/psr7" => "1.8.1"] as $package => $expected) {
+        "phpmailer/phpmailer" => $v === "2.29.0" ? "v7.3.0" : "v7.2.0",
+        "slim/psr7" => "1.8.1"] as $package => $expected) {
         $actual = Composer\InstalledVersions::getPrettyVersion($package);
         if ($actual !== $expected) { fwrite(STDERR, "Unexpected version for $package: $actual\n"); exit(1); }
       }
@@ -114,7 +126,6 @@ check_runtime() {
       [.items[] | select(.metadata.deletionTimestamp == null and
         any(.spec.containers[]; .name == "typemill"))] | length == 1 and all(.[];
         .spec.containers[0].image == ("kixote/typemill@" + $index) and
-        (.spec.containers[0] | has("args") | not) and
         (.status.containerStatuses[0].imageID | endswith($index) or endswith($child)) and
         ([.status.initContainerStatuses[]?.state.terminated.exitCode] | all(. == 0)))
     ' >/dev/null
@@ -142,6 +153,9 @@ password_fingerprint() {
     echo hash("sha256", $user["password"]);
   '
 }
+edited_files() {
+  x sh -ec 'cd /var/www/html; sha256sum content/index.md themes/cyanine/index.twig media/files/markdown.png'
+}
 
 [[ $(helm show chart "$ROOT/charts/typemill" | awk '$1 == "appVersion:" {gsub(/"/, "", $2); print $2}') == "v$VERSION" ]] || fail "wrong target"
 mkdir -p "$WORK/baseline"
@@ -159,9 +173,23 @@ auth_fixture seed
 PASSWORD_BEFORE=$(password_fingerprint)
 CONFIG_BEFORE=$(x sha256sum /var/www/html/settings/settings.yaml)
 PVC_UID=$(k get pvc "$RELEASE" -o jsonpath='{.metadata.uid}')
+if [[ "$VERSION" == 2.29.0 ]]; then
+  x sh -ec '
+    cd /var/www/html
+    for path in content themes media; do mkdir "$path/empty-ci-directory"; done
+    for path in content/index.md themes/cyanine/index.twig media/files/markdown.png; do test -s "$path"; done
+    echo "<!-- retained content -->" >> content/index.md
+    echo "{# retained theme #}" >> themes/cyanine/index.twig
+    printf "retained media fixture" > media/files/markdown.png
+  '
+  EDITS_BEFORE=$(edited_files)
+fi
 BEFORE=$(theme_hashes)
 x sh -ec 'for d in settings media cache plugins data content themes; do touch "/var/www/html/$d/.v2282-marker"; done'
 h upgrade "$RELEASE" "$ROOT/charts/typemill" --reset-then-reuse-values --wait --timeout=300s
+if [[ "$VERSION" == 2.29.0 ]]; then
+  [[ $(edited_files) == "$EDITS_BEFORE" ]] || fail "upgrade overwrote edited content, theme or media"
+fi
 check_runtime
 auth_fixture login
 restart
@@ -169,6 +197,9 @@ auth_fixture login
 [[ $(password_fingerprint) == "$PASSWORD_BEFORE" ]] || fail "upgraded administrator password changed"
 [[ $(k get pvc "$RELEASE" -o jsonpath='{.metadata.uid}') == "$PVC_UID" ]] || fail "PVC replaced"
 [[ $(theme_hashes) == "$BEFORE" ]] || fail "persisted theme changed"
+if [[ "$VERSION" == 2.29.0 ]]; then
+  [[ $(edited_files) == "$EDITS_BEFORE" ]] || fail "restart overwrote edited content, theme or media"
+fi
 [[ $(x sha256sum /var/www/html/settings/settings.yaml) == "$CONFIG_BEFORE" ]] || fail "persisted configuration changed"
 x sh -ec 'for d in settings media cache plugins data content themes; do test -f "/var/www/html/$d/.v2282-marker"; done'
 h test "$RELEASE" --logs --timeout=120s
@@ -184,13 +215,12 @@ auth_fixture login
 [[ $(password_fingerprint) == "$PASSWORD_BEFORE" ]] || fail "initial administrator password changed after restart"
 h test "$RELEASE" --logs --timeout=120s
 
-echo "Testing fresh Cyanine 2.5.1 and strict-mode restart"
+echo "Testing fresh Cyanine $CYANINE_VERSION and strict-mode restart"
 RELEASE=fresh
 h install "$RELEASE" "$ROOT/charts/typemill" --set fullnameOverride="$RELEASE" "${COMMON[@]}"
-# The native fix must preserve the regular setup wizard without a chart wrapper.
-x php -r '
+x env TYPEMILL_CI_CYANINE="$CYANINE_VERSION" php -r '
   require "/var/www/html/system/vendor/autoload.php";
-  if (Symfony\Component\Yaml\Yaml::parseFile("/var/www/html/themes/cyanine/cyanine.yaml")["version"] !== "2.5.1") { exit(1); }
+  if (Symfony\Component\Yaml\Yaml::parseFile("/var/www/html/themes/cyanine/cyanine.yaml")["version"] !== getenv("TYPEMILL_CI_CYANINE")) { exit(1); }
   if (file_exists("/var/www/html/settings/settings.yaml")) { exit(1); }
   foreach (["/tm/login" => 302, "/tm/setup" => 200] as $path => $expected) {
     $ch = curl_init("http://127.0.0.1" . $path);
@@ -208,25 +238,30 @@ restart
 [[ $(x sha256sum /var/www/html/settings/settings.yaml) == "$CONFIG_BEFORE" ]] || fail "fresh configuration changed"
 LOGS=$(k logs "deployment/$RELEASE" -c cyanine-v226-security-migration)
 [[ $(printf '%s\n' "$LOGS" | grep -c 'matches reviewed v2.27.1 stock') == 2 ]] || fail "unchanged stock hashes not recognized"
-[[ $(printf '%s\n' "$LOGS" | grep -c 'matches reviewed v2.28.1 stock') == 1 ]] || fail "Cyanine 2.5.1 settings hash not recognized"
+[[ $(printf '%s\n' "$LOGS" | grep -Fc "matches reviewed $CYANINE_STOCK stock") == 1 ]] || fail "Cyanine $CYANINE_VERSION settings hash not recognized"
 [[ "$LOGS" != *WARNING* ]] || fail "unexpected stock warning"
 h test "$RELEASE" --logs --timeout=120s
 
 echo "Testing saved theme settings and the inactive historical workaround"
-x php -r '
+x env TYPEMILL_CI_CYANINE="$CYANINE_VERSION" php -r '
   require "/var/www/html/system/vendor/autoload.php";
   $path = "/var/www/html/settings/settings.yaml";
   $settings = Symfony\Component\Yaml\Yaml::parseFile($path);
   $settings["themes"]["cyanine"] = ["landingpage" => true, "introPosition" => "1",
     "introTitle" => "Retained CI theme title"];
+  if (getenv("TYPEMILL_CI_CYANINE") === "2.6.0") {
+    $settings["themes"]["cyanine"]["backtotop"] = true;
+    $settings["themes"]["cyanine"]["backtotopThreshold"] = "427";
+  }
   file_put_contents($path, Symfony\Component\Yaml\Yaml::dump($settings, 5));
 '
 CONFIG_BEFORE=$(x sha256sum /var/www/html/settings/settings.yaml)
 restart
 [[ $(x sha256sum /var/www/html/settings/settings.yaml) == "$CONFIG_BEFORE" ]] || fail "custom theme configuration changed"
-x php -r '
+x env TYPEMILL_CI_CYANINE="$CYANINE_VERSION" php -r '
   $body = file_get_contents("http://127.0.0.1/");
   if (!str_contains($body, "Retained CI theme title")) { exit(1); }
+  if (getenv("TYPEMILL_CI_CYANINE") === "2.6.0" && !str_contains($body, "data-threshold=\"427\"")) { exit(1); }
 '
 PATCH_SCRIPT="$ROOT/charts/typemill/files/cyanine-v2271-fallback.php"
 k exec -i "deployment/$RELEASE" -c typemill -- php <"$PATCH_SCRIPT"
@@ -264,10 +299,15 @@ h install "$RELEASE" "$ROOT/charts/typemill" --set fullnameOverride="$RELEASE" \
   --set ai.baseUrl=http://127.0.0.1:9/v1 --set ai.model=ci-no-provider-call \
   --set-string ai.temperature= --set ai.outputTokens=128000 \
   --set ai.timeoutSeconds=180 --set ai.reasoningEffort=low "${COMMON[@]}"
+if [[ "$VERSION" == 2.29.0 ]]; then
+  x test ! -e /var/www/html/settings/settings.yaml
+  x cmp /var/www/html/settings/public_key.pem /var/www/html/settings.default/public_key.pem
+  auth_fixture setup
+fi
 x php -r '
   require "/var/www/html/system/vendor/autoload.php";
   $path = "/var/www/html/settings/settings.yaml";
-  $settings = Symfony\Component\Yaml\Yaml::parseFile($path);
+  $settings = (new Typemill\Models\Settings())->loadSettings();
   foreach (["ai_adapter" => "openai-responses", "ai_base_url" => "http://127.0.0.1:9/v1",
     "ai_model" => "ci-no-provider-call", "aitemperature" => "", "aioutputtoken" => "128000",
     "aitimeout" => "180", "ai_reasoning_effort" => "low"] as $key => $value) {
@@ -279,9 +319,8 @@ x php -r '
   foreach (["ai_api_key", "chatgptKey", "claudeKey"] as $key) {
     if (array_key_exists($key, $secrets)) { exit(1); }
   }
-  $settings = array_merge($settings, ["title" => "Typemill AI CI", "author" => "CI",
-    "language" => "en", "theme" => "cyanine", "proxy" => false,
-    "custom_bootstrap_marker" => "preserve"]);
+  $settings = Symfony\Component\Yaml\Yaml::parseFile($path);
+  $settings["custom_bootstrap_marker"] = "preserve";
   if (file_put_contents($path, Symfony\Component\Yaml\Yaml::dump($settings)) === false) { exit(1); }
   chown($path, 33); chgrp($path, 33);
   echo "AI bootstrap settings and empty secrets verified\n";
@@ -291,7 +330,7 @@ ai_settings_state() {
   # The bootstrap may normalize YAML formatting; preserve the actual values.
   x php -r '
     require "/var/www/html/system/vendor/autoload.php";
-    $settings = Symfony\Component\Yaml\Yaml::parseFile("/var/www/html/settings/settings.yaml");
+    $settings = (new Typemill\Models\Settings())->loadSettings();
     ksort($settings);
     echo json_encode($settings, JSON_THROW_ON_ERROR);
   '
@@ -299,6 +338,21 @@ ai_settings_state() {
 CONFIG_BEFORE=$(ai_settings_state)
 restart
 [[ $(ai_settings_state) == "$CONFIG_BEFORE" ]] || fail "repeated AI bootstrap changed stored settings"
+if [[ "$VERSION" == 2.29.0 ]]; then
+  auth_fixture login
+fi
 h test "$RELEASE" --logs --timeout=120s
+
+if [[ "$VERSION" == 2.29.0 ]]; then
+  echo "Testing recovery of a previously unconfigured AI-enabled claim"
+  RELEASE=ai-upgrade
+  h install "$RELEASE" "$WORK/baseline/charts/typemill" --set fullnameOverride="$RELEASE" \
+    --set ai.enabled=true --set ai.adapter=none "${COMMON[@]}"
+  x test -s /var/www/html/settings/settings.yaml
+  h upgrade "$RELEASE" "$ROOT/charts/typemill" --reset-then-reuse-values --wait --timeout=300s
+  auth_fixture setup
+  restart
+  auth_fixture login
+fi
 
 echo "PASS: v$VERSION administrator password persistence, real setup/login, runtime, image, upgrade, PVC, seven paths, themes, unchanged settings, restart, strict custom-file rejection, ephemeral installation, AI bootstrap and Helm tests"

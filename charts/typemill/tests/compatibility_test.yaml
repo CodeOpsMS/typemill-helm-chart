@@ -1,6 +1,8 @@
-suite: v2.27.1 and v2.28.0 compatibility workaround tests
+suite: application startup compatibility
 templates:
   - templates/deployment.yaml
+set:
+  image.digest: ""
 tests:
   - it: should wrap the original command without replacing the image entrypoint
     chart:
@@ -55,7 +57,7 @@ tests:
 
   - it: should not wrap explicitly different application versions
     set:
-      image.tag: v2.29.0
+      image.tag: custom
       image.digest: ""
     asserts:
       - notExists:
@@ -63,7 +65,7 @@ tests:
 
   - it: should not constrain future chart application upgrades
     chart:
-      appVersion: v2.29.0
+      appVersion: v2.30.0
     asserts:
       - notExists:
           path: spec.template.spec.containers[0].args
@@ -71,6 +73,8 @@ tests:
   - it: should keep the actual runtime version guard with custom digest overrides
     chart:
       appVersion: v2.28.0
+    set:
+      image.digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     asserts:
       - matchRegex:
           path: spec.template.spec.containers[0].args[2]
@@ -84,6 +88,7 @@ tests:
       appVersion: v2.28.0
     set:
       image.tag: v2.25.0
+      image.digest: sha256:dc92861ac28b6507ebc3a449430e77da1127de06371f73a15a73d7408b2ced32
     asserts:
       - exists:
           path: spec.template.spec.containers[0].args
@@ -103,10 +108,51 @@ tests:
       - exists:
           path: spec.template.spec.containers[0].args
 
-  - it: should use the native v2.28.3 fix without a startup wrapper by default
+  - it: should use native startup for the prior PHP update
+    set:
+      image.tag: v2.28.3
     asserts:
       - notExists:
           path: spec.template.spec.containers[0].command
+      - notExists:
+          path: spec.template.spec.containers[0].args
+
+  - it: should limit seeding to empty volume roots on the official v2.29.0 tag
+    set:
+      image.tag: v2.29.0
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].command
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[2]
+          pattern: 'sha256sum -c -'
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[2]
+          pattern: '-maxdepth 0 -type d -empty'
+
+  - it: should recognize the reviewed digest on a mirror despite a stale tag
+    set:
+      image.repository: mirror.example/typemill
+      image.tag: v2.28.0
+      image.digest: sha256:01c8223476b9c23017a4e38bdcdd5ed75d6d6086f31d16dc352477fc54a471e3
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[2]
+          pattern: '-maxdepth 0'
+
+  - it: should respect a custom digest over the v2.29.0 tag
+    set:
+      image.tag: v2.29.0
+      image.digest: sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].args
+
+  - it: should use the native v2.29.0 command on ephemeral installs
+    set:
+      persistence.enabled: false
+      image.tag: v2.29.0
+    asserts:
       - notExists:
           path: spec.template.spec.containers[0].args
 

@@ -25,14 +25,14 @@ tagged_images=$(render_images \
   --set-string ai.initContainer.image.digest= \
   --set-string tests.image.digest=)
 
-if [[ $(printf '%s\n' "$pinned_images" | sed '/^$/d' | wc -l | tr -d ' ') -ne 4 ]]; then
-  echo "Expected exactly four default pinned container images, rendered:" >&2
+if [[ $(printf '%s\n' "$pinned_images" | sed '/^$/d' | wc -l | tr -d ' ') -ne 5 ]]; then
+  echo "Expected five pinned container references, rendered:" >&2
   printf '%s\n' "$pinned_images" >&2
   exit 1
 fi
 
-if [[ $(printf '%s\n' "$tagged_images" | sed '/^$/d' | wc -l | tr -d ' ') -ne 4 ]]; then
-  echo "Expected exactly four default tagged container images, rendered:" >&2
+if [[ $(printf '%s\n' "$tagged_images" | sed '/^$/d' | wc -l | tr -d ' ') -ne 5 ]]; then
+  echo "Expected five tagged container references, rendered:" >&2
   printf '%s\n' "$tagged_images" >&2
   exit 1
 fi
@@ -98,6 +98,7 @@ verify_container() {
 }
 
 verify_container "Typemill" "typemill"
+verify_container "Typemill AI defaults" "ai-defaults"
 verify_container "Cyanine v2.26 migration" "cyanine-v226-security-migration"
 verify_container "AI bootstrap" "ai-config"
 verify_container "Helm test" "wget"

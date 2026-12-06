@@ -3,6 +3,12 @@ Typemill has been installed!
 Application Version: {{ .Chart.AppVersion }}
 Chart Version: {{ .Chart.Version }}
 
+{{- if and .Release.IsUpgrade (eq .Chart.AppVersion "v2.29.0") }}
+
+With hiderestrictedpageslive enabled, child pages inherit their folder's access rules.
+Update installed BetterSearch, AskTheDocs and MCP plugins alongside Typemill.
+{{- end }}
+
 {{- if eq .Chart.AppVersion "v2.27.1" }}
 
 PHP security fix: the default Typemill v2.27.1 Docker image includes patched PHP 8.5.12.

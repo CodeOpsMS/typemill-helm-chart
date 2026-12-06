@@ -160,6 +160,9 @@ tests:
           value: cyanine-v226-security-migration
       - equal:
           path: spec.template.spec.initContainers[1].name
+          value: ai-defaults
+      - equal:
+          path: spec.template.spec.initContainers[2].name
           value: ai-config
 
   - it: should render custom migration resources and security context
