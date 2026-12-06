@@ -118,7 +118,8 @@ try {
     }
 
     if ($mode === 'setup') {
-        requireCondition(!file_exists('/var/www/html/settings/settings.yaml') && !file_exists($userPath), 'Fresh setup fixture is already initialized');
+        $settingsPath = '/var/www/html/settings/settings.yaml';
+        requireCondition((!is_file($settingsPath) || !Yaml::parseFile($settingsPath)) && !file_exists($userPath), 'Fresh setup fixture is already initialized');
         $client = newClient();
         $result = submitForm($client, '/tm/setup', ['username' => $username,
             'email' => $username . '@example.invalid', 'password' => $password]);

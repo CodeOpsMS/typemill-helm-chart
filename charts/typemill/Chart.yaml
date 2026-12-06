@@ -4,7 +4,7 @@ description: >-
   Helm chart for Typemill - a lightweight open-source flat-file CMS
   for creating websites and eBooks from Markdown.
 type: application
-version: 2.4.4
+version: 2.5.0
 appVersion: "v2.29.0"
 kubeVersion: ">=1.19.0-0"
 keywords:
@@ -27,10 +27,14 @@ icon: https://typemill.net/media/live/typemill-hero-1.png
 annotations:
   artifacthub.io/license: MIT
   artifacthub.io/category: integration-delivery
-  artifacthub.io/containsSecurityUpdates: "false"
+  artifacthub.io/containsSecurityUpdates: "true"
   artifacthub.io/changes: |
-    - kind: changed
-      description: Update Typemill to v2.29.0
+    - kind: security
+      description: Update to Typemill v2.29.0 with fixes for access controls and password recovery
+    - kind: fixed
+      description: Preserve edited files on restart and allow first administrator setup with AI enabled
+    - kind: added
+      description: Support the bundled Cyanine 2.6.0 theme on fresh installations and strict-mode restarts
   artifacthub.io/images: |
     - name: typemill
       image: kixote/typemill:v2.29.0

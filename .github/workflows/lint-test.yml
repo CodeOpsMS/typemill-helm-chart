@@ -196,3 +196,10 @@ jobs:
           if helm show chart charts/typemill | grep -Eq '^appVersion: "?v2\.28\.3"?$'; then
             bash scripts/test-v2283-runtime.sh
           fi
+
+      - name: Verify v2.29.0 upgrade, persistent files, Cyanine and AI setup
+        if: steps.list-changed.outputs.changed == 'true'
+        run: |
+          if helm show chart charts/typemill | grep -Eq '^appVersion: "?v2\.29\.0"?$'; then
+            bash scripts/test-auth-runtime.sh 2.29.0
+          fi

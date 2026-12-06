@@ -12,6 +12,32 @@ tests:
       - notExists:
           path: spec.template.spec.initContainers
 
+  - it: should prepare the selected application image defaults outside the PVC
+    set:
+      ai.enabled: true
+      image.repository: mirror.example/typemill
+      image.tag: custom
+      image.digest: ""
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: ai-defaults
+      - equal:
+          path: spec.template.spec.initContainers[0].image
+          value: mirror.example/typemill:custom
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: ai-defaults
+            emptyDir: {}
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: ai-defaults
+            mountPath: /var/www/html/system/typemill/settings/defaults.yaml
+            subPath: defaults.yaml
+            readOnly: true
+
   - it: should render openai-compatible ai init container with existing secret
     set:
       ai.enabled: true
@@ -27,64 +53,64 @@ tests:
       ai.reasoningEffort: low
     asserts:
       - equal:
-          path: spec.template.spec.initContainers[0].name
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].name
           value: ai-config
       - equal:
-          path: spec.template.spec.initContainers[0].image
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].image
           value: mikefarah/yq@sha256:4b3d9475d65571d28cbb19544d3820ec2945e4c8b2f18279394282b8dc3a592e
       - equal:
-          path: spec.template.spec.initContainers[0].securityContext.runAsUser
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].securityContext.runAsUser
           value: 0
       - equal:
-          path: spec.template.spec.initContainers[0].securityContext.runAsGroup
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].securityContext.runAsGroup
           value: 0
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_ADAPTER
             value: openai
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_BASE_URL
             value: https://api.openai.com/v1
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_MODEL
             value: gpt-4.1
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_PROVIDER_NAME
             value: OpenAI
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_PROVIDER_TERMS
             value: https://openai.com/policies/terms-of-use
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_TEMPERATURE
             value: "0.6"
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_OUTPUT_TOKENS
             value: "6000"
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_TIMEOUT_SECONDS
             value: "180"
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_REASONING_EFFORT
             value: low
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_API_KEY
             valueFrom:
@@ -92,13 +118,13 @@ tests:
                 name: typemill-ai-secret
                 key: aiApiKey
       - matchRegex:
-          path: spec.template.spec.initContainers[0].command[2]
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].command[2]
           pattern: '\.aitimeout = strenv\(TYPEMILL_AI_TIMEOUT_SECONDS\)'
       - matchRegex:
-          path: spec.template.spec.initContainers[0].command[2]
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].command[2]
           pattern: '\.ai_reasoning_effort = strenv\(TYPEMILL_AI_REASONING_EFFORT\)'
       - contains:
-          path: spec.template.spec.initContainers[0].volumeMounts
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].volumeMounts
           content:
             name: typemill-data
             mountPath: /work/settings
@@ -114,22 +140,22 @@ tests:
       ai.providerTerms: ""
     asserts:
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_BASE_URL
             value: http://ollama.default.svc.cluster.local:11434/v1
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_MODEL
             value: llama3
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_PROVIDER_TERMS
             value: ""
       - notContains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_API_KEY
 
@@ -144,42 +170,42 @@ tests:
       ai.reasoningEffort: high
     asserts:
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_ADAPTER
             value: openai-responses
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_BASE_URL
             value: https://api.openai.com/v1
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_MODEL
             value: gpt-4.1
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_PROVIDER_NAME
             value: OpenAI
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_TEMPERATURE
             value: ""
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_OUTPUT_TOKENS
             value: "128000"
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_REASONING_EFFORT
             value: high
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_API_KEY
             valueFrom:
@@ -200,37 +226,37 @@ tests:
       ai.outputTokens: 32000
     asserts:
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_ADAPTER
             value: openai-responses
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_BASE_URL
             value: http://ai.example.svc.cluster.local:11434/v1
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_MODEL
             value: local-model
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_PROVIDER_NAME
             value: Local AI
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_TEMPERATURE
             value: "0.0"
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_OUTPUT_TOKENS
             value: "32000"
       - notContains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_API_KEY
 
@@ -244,22 +270,22 @@ tests:
       ai.secretKeys.claudeKey: ignored-legacy-key
     asserts:
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_ADAPTER
             value: openai-responses
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_BASE_URL
             value: https://api.openai.com/v1
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_MODEL
             value: gpt-4.1
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_API_KEY
             valueFrom:
@@ -273,7 +299,7 @@ tests:
       ai.temperature: "0.25"
     asserts:
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_TEMPERATURE
             value: "0.25"
@@ -284,27 +310,27 @@ tests:
       ai.adapter: openai
     asserts:
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_BASE_URL
             value: https://api.openai.com/v1
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_MODEL
             value: gpt-4.1
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_PROVIDER_NAME
             value: OpenAI
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_TIMEOUT_SECONDS
             value: "120"
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_REASONING_EFFORT
             value: ""
@@ -317,12 +343,12 @@ tests:
       ai.reasoningEffort: null
     asserts:
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_TIMEOUT_SECONDS
             value: "120"
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_REASONING_EFFORT
             value: ""
@@ -359,7 +385,7 @@ tests:
       ai.secretKeys.apiKey: openai-api-key
     asserts:
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_API_KEY
             valueFrom:
@@ -378,10 +404,10 @@ tests:
       ai.initContainer.image.pullPolicy: Always
     asserts:
       - equal:
-          path: spec.template.spec.initContainers[0].image
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].image
           value: ghcr.io/example/yq:4.49.2
       - equal:
-          path: spec.template.spec.initContainers[0].imagePullPolicy
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].imagePullPolicy
           value: Always
 
   - it: should render ai init container resources
@@ -397,13 +423,13 @@ tests:
           memory: 64Mi
     asserts:
       - equal:
-          path: spec.template.spec.initContainers[0].resources.requests.cpu
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].resources.requests.cpu
           value: 10m
       - equal:
-          path: spec.template.spec.initContainers[0].resources.requests.memory
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].resources.requests.memory
           value: 32Mi
       - equal:
-          path: spec.template.spec.initContainers[0].resources.limits.memory
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].resources.limits.memory
           value: 64Mi
 
   - it: should render ai init container security context
@@ -416,10 +442,10 @@ tests:
         runAsGroup: 33
     asserts:
       - equal:
-          path: spec.template.spec.initContainers[0].securityContext.runAsUser
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].securityContext.runAsUser
           value: 33
       - equal:
-          path: spec.template.spec.initContainers[0].securityContext.runAsGroup
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].securityContext.runAsGroup
           value: 33
 
   - it: should render anthropic ai init container with custom secret key
@@ -434,22 +460,22 @@ tests:
       ai.secretKeys.apiKey: anthropic-api-key
     asserts:
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_ADAPTER
             value: anthropic
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_MODEL
             value: claude-sonnet-4-5
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_PROVIDER_NAME
             value: Anthropic
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_API_KEY
             valueFrom:
@@ -464,12 +490,12 @@ tests:
       ai.existingSecret: typemill-ai-secret
     asserts:
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_ADAPTER
             value: none
       - notContains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_API_KEY
 
@@ -482,22 +508,22 @@ tests:
       ai.claudeModel: claude-legacy-model
     asserts:
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_ADAPTER
             value: anthropic
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_BASE_URL
             value: https://api.anthropic.com/v1
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_MODEL
             value: claude-legacy-model
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_API_KEY
             valueFrom:
@@ -514,17 +540,17 @@ tests:
       ai.secretKeys.chatgptKey: legacy-openai-key
     asserts:
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_ADAPTER
             value: anthropic
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_MODEL
             value: claude-sonnet-4-5
       - contains:
-          path: spec.template.spec.initContainers[0].env
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].env
           content:
             name: TYPEMILL_AI_API_KEY
             valueFrom:
@@ -548,5 +574,5 @@ tests:
       ai.initContainer.image.digest: sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
     asserts:
       - equal:
-          path: spec.template.spec.initContainers[0].image
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].image
           value: mikefarah/yq@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb

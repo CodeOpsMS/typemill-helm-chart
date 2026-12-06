@@ -70,8 +70,8 @@ ingress:
 
 ai:
   # -- Enable Typemill AI configuration bootstrap.
-  # This writes/updates AI provider settings in the persisted Typemill settings files
-  # on every pod start before the application container starts.
+  # Supplies provider defaults during initial setup and updates persisted settings
+  # on established sites before the application starts.
   enabled: false
   # -- AI adapter to configure: openai, openai-responses, anthropic, or none.
   # Use openai for /chat/completions; openai-responses for providers supporting /responses.

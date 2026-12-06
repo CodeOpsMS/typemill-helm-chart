@@ -241,7 +241,7 @@ is pinned to a verified OCI index digest.
 | `tests.enabled` | Enable the hardened Helm connectivity test | `true` |
 | `tests.image.repository` | Connectivity test image repository | `busybox` |
 | `tests.image.tag` | Connectivity test image tag | `1.38.0` |
-| `tests.image.digest` | Immutable connectivity test image digest | `sha256:fd7dc9...` |
+| `tests.image.digest` | Immutable connectivity test image digest | pinned in `values.yaml` |
 | `tests.image.pullPolicy` | Connectivity test pull policy | `IfNotPresent` |
 | `tests.resources` | Connectivity test resource requests and limits | see values.yaml |
 
@@ -366,11 +366,13 @@ because the application image supplies its bundled theme directly.
 
 ## Typemill AI Bootstrap
 
-Typemill stores AI configuration in persisted YAML files below `/var/www/html/settings`.
-When `ai.enabled=true`, this chart runs an init container on every pod start before Typemill starts and updates:
-
-- `settings/settings.yaml` with `ai_adapter`, `ai_base_url`, `ai_model`, optional provider display metadata, temperature, output-token, request-timeout, and reasoning-effort settings
-- `settings/secrets.yaml` with `ai_api_key` from an existing Kubernetes Secret when `ai.existingSecret` is set
+When `ai.enabled=true`, two init containers prepare the configuration on each pod start.
+`ai-defaults` copies the selected application's defaults into a temporary volume.
+`ai-config` uses yq to merge the adapter, URL, model, provider metadata, temperature,
+token limit, timeout and reasoning effort into those defaults. This keeps the first
+administrator setup available and makes the configured provider available immediately after setup.
+For an initialized site, yq also merges these values into the persisted `settings/settings.yaml`.
+It writes the provider key from `ai.existingSecret` to `settings/secrets.yaml`.
 
 This requires `persistence.enabled=true`. API keys should not be stored directly in `values.yaml`; use `ai.existingSecret` when the provider requires a key. For local OpenAI-compatible providers such as Ollama or LM Studio, the Secret can be omitted.
 
@@ -468,6 +470,29 @@ Service DNS name. Ollama does not need a public Ingress for this integration.
 Each Typemill user still has to agree to the selected AI provider in the Kixote AI interface before using the feature.
 
 ## Upgrading
+
+### Typemill v2.29.0 / Chart 2.5.0
+
+**Check folder permissions before upgrading.** With `hiderestrictedpageslive`
+enabled, access rules on folders also govern their child pages. Unauthorized
+visitors receive HTTP 404 in the frontend and API. Update installed BetterSearch,
+AskTheDocs and MCP plugins alongside Typemill. These plugins live on the site's
+persistent volume and have their own update process. [Upstream release notes](https://typemill.net/news/typemill-2-29-0-second-brain-with-claude-and-typemill).
+
+The chart pins `kixote/typemill` to
+`sha256:01c8223476b9c23017a4e38bdcdd5ed75d6d6086f31d16dc352477fc54a471e3`
+for Linux/amd64. It runs PHP 8.5.13 with Apache. The image includes fixes for
+media permissions and password recovery. [Source comparison](https://github.com/typemill/typemill/compare/v2.28.3...v2.29.0).
+
+Fresh sites receive Cyanine 2.6.0 with its optional back-to-top button.
+An upgrade keeps the installed theme, including customizations. For the reviewed
+image, the chart restricts the stock content, media and theme initialization to
+empty volume roots. An empty folder anywhere inside an existing site is preserved.
+
+With AI enabled, a fresh site can use `/tm/setup` and the configured provider in
+the same pod. A claim left with only the previous chart's AI settings and an empty
+or absent users directory can complete setup after upgrading. Existing accounts
+and other site settings are preserved. [Validation details](../../docs/operations/typemill-v229-validation-2026-12-06.md).
 
 ### Typemill v2.28.3 / Chart 2.4.3
 
@@ -720,7 +745,7 @@ supplied release values are reapplied:
 ```bash
 helm repo update
 helm upgrade my-typemill typemill/typemill \
-  --version 2.4.4 \
+  --version 2.5.0 \
   --reset-then-reuse-values
 ```
 
@@ -730,7 +755,7 @@ values file and command-line override instead:
 ```bash
 helm repo update
 helm upgrade my-typemill typemill/typemill \
-  --version 2.4.4 \
+  --version 2.5.0 \
   --reset-values \
   --values my-values.yaml
 ```
