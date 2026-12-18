@@ -10,7 +10,7 @@ image:
   tag: ""
   # -- Image digest for immutable pinning. If set, this overrides the tag.
   # To use image.tag, explicitly set this to an empty string.
-  digest: "sha256:01c8223476b9c23017a4e38bdcdd5ed75d6d6086f31d16dc352477fc54a471e3"
+  digest: "sha256:41121fe42742dc64d66fb65610405d82ca89e4a0d596a958eded6d1922592f63"
 
 # -- Image pull secrets for private registries
 imagePullSecrets: []
