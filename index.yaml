@@ -5,6 +5,65 @@ entries:
       artifacthub.io/category: integration-delivery
       artifacthub.io/changes: |
         - kind: security
+          description: Update to Typemill v2.29.2 with PHP 8.5.14 and fixes for password recovery, access controls and stored XSS
+        - kind: fixed
+          description: Refresh the BusyBox 1.38.0 digest for the Helm connectivity test
+      artifacthub.io/containsSecurityUpdates: "true"
+      artifacthub.io/images: |
+        - name: typemill
+          image: kixote/typemill:v2.29.2
+        - name: typemill-cyanine-v226-migration
+          image: kixote/typemill:v2.26.0
+        - name: yq
+          image: mikefarah/yq:4.54.1
+        - name: busybox
+          image: busybox:1.38.0
+      artifacthub.io/license: MIT
+      artifacthub.io/links: |
+        - name: Typemill Documentation
+          url: https://docs.typemill.net/
+        - name: Typemill Source
+          url: https://github.com/typemill/typemill
+        - name: Docker Image
+          url: https://hub.docker.com/r/kixote/typemill
+        - name: support
+          url: https://github.com/codeopsms/typemill-helm-chart/issues
+      artifacthub.io/screenshots: |
+        - title: Typemill Editor
+          url: https://typemill.net/media/original/typemill-editor-072025.webp
+    apiVersion: v2
+    appVersion: v2.29.2
+    created: "2026-12-23T10:07:23.873202822Z"
+    description: Helm chart for Typemill - a lightweight open-source flat-file CMS
+      for creating websites and eBooks from Markdown.
+    digest: 89d7d72de3fc707e29a9fdf264546197237058a2c9f3f950e4fc6f8905d6761c
+    home: https://typemill.net
+    icon: https://typemill.net/media/live/typemill-hero-1.png
+    keywords:
+    - typemill
+    - cms
+    - flat-file
+    - markdown
+    - documentation
+    - ebook
+    - wiki
+    kubeVersion: '>=1.19.0-0'
+    maintainers:
+    - email: maintainer@example.com
+      name: codeopsms
+      url: https://github.com/codeopsms
+    name: typemill
+    sources:
+    - https://github.com/typemill/typemill
+    - https://hub.docker.com/r/kixote/typemill
+    type: application
+    urls:
+    - https://github.com/CodeOpsMS/typemill-helm-chart/releases/download/typemill-2.5.1/typemill-2.5.1.tgz
+    version: 2.5.1
+  - annotations:
+      artifacthub.io/category: integration-delivery
+      artifacthub.io/changes: |
+        - kind: security
           description: Update to Typemill v2.29.0 with fixes for access controls and password recovery
         - kind: fixed
           description: Preserve edited files on restart and allow first administrator setup with AI enabled
@@ -1049,4 +1108,4 @@ entries:
     urls:
     - https://codeopsms.github.io/typemill-helm-chart/typemill-1.0.0.tgz
     version: 1.0.0
-generated: "2026-12-06T13:41:47.606476713Z"
+generated: "2026-12-23T10:07:23.873276092Z"
