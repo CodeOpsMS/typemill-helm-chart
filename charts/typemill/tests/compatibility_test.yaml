@@ -163,3 +163,27 @@ tests:
     asserts:
       - notExists:
           path: spec.template.spec.containers[0].args
+
+  - it: should seed only empty volume roots with the v2.29.2 OCI index
+    set:
+      image.digest: sha256:766ec1afdbdda242f879861aeb94fdfd4ad39752eede29822886d15705e74c09
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[2]
+          pattern: '-maxdepth 0 -type d -empty'
+
+  - it: should seed only empty volume roots with the v2.29.2 linux/amd64 digest
+    set:
+      image.digest: sha256:20e38bdfdd8bab41a4065d8738a7256ee0ea74f0c275e229a379d574a0ff3f9f
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[2]
+          pattern: '-maxdepth 0 -type d -empty'
+
+  - it: should seed only empty volume roots with the v2.29.2 official tag
+    set:
+      image.tag: v2.29.2
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[2]
+          pattern: '-maxdepth 0 -type d -empty'

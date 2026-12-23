@@ -4,8 +4,8 @@ description: >-
   Helm chart for Typemill - a lightweight open-source flat-file CMS
   for creating websites and eBooks from Markdown.
 type: application
-version: 2.5.0
-appVersion: "v2.29.0"
+version: 2.5.1
+appVersion: "v2.29.2"
 kubeVersion: ">=1.19.0-0"
 keywords:
   - typemill
@@ -30,14 +30,12 @@ annotations:
   artifacthub.io/containsSecurityUpdates: "true"
   artifacthub.io/changes: |
     - kind: security
-      description: Update to Typemill v2.29.0 with fixes for access controls and password recovery
+      description: Update to Typemill v2.29.2 with PHP 8.5.14 and fixes for password recovery, access controls and stored XSS
     - kind: fixed
-      description: Preserve edited files on restart and allow first administrator setup with AI enabled
-    - kind: added
-      description: Support the bundled Cyanine 2.6.0 theme on fresh installations and strict-mode restarts
+      description: Refresh the BusyBox 1.38.0 digest for the Helm connectivity test
   artifacthub.io/images: |
     - name: typemill
-      image: kixote/typemill:v2.29.0
+      image: kixote/typemill:v2.29.2
     - name: typemill-cyanine-v226-migration
       image: kixote/typemill:v2.26.0
     - name: yq

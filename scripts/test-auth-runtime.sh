@@ -34,6 +34,15 @@ case "$VERSION" in
     CYANINE_VERSION=2.6.0
     CYANINE_STOCK=v2.29.0
     ;;
+  2.29.2)
+    PHP_EXPECTED=8.5.14
+    BASELINE=typemill-2.5.0
+    BASELINE_VERSION=2.29.0
+    TARGET=sha256:766ec1afdbdda242f879861aeb94fdfd4ad39752eede29822886d15705e74c09
+    CHILD=sha256:20e38bdfdd8bab41a4065d8738a7256ee0ea74f0c275e229a379d574a0ff3f9f
+    CYANINE_VERSION=2.6.0
+    CYANINE_STOCK=v2.29.0
+    ;;
   *) echo "Unsupported Typemill version: $VERSION" >&2; exit 1 ;;
 esac
 CONTEXT=$(kubectl config current-context)
@@ -93,10 +102,12 @@ check_runtime() {
     $v = Symfony\Component\Yaml\Yaml::parseFile("/var/www/html/system/typemill/settings/defaults.yaml")["version"];
     echo "Runtime: Typemill $v, PHP " . PHP_VERSION . "\n";
     if ($v !== getenv("TYPEMILL_CI_VERSION") || PHP_VERSION !== getenv("TYPEMILL_CI_PHP_VERSION")) { exit(1); }
-    if (in_array($v, ["2.28.3", "2.29.0"], true)) {
+    if (in_array($v, ["2.28.3", "2.29.0", "2.29.2"], true)) {
       foreach (["laravel/serializable-closure" => "v2.2.0",
-        "phpmailer/phpmailer" => $v === "2.29.0" ? "v7.3.0" : "v7.2.0",
-        "slim/psr7" => "1.8.1"] as $package => $expected) {
+        "phpmailer/phpmailer" => match ($v) {
+          "2.29.2" => "v7.5.0", "2.29.0" => "v7.3.0", "2.28.3" => "v7.2.0"
+        },
+        "slim/psr7" => $v === "2.29.2" ? "1.9.0" : "1.8.1"] as $package => $expected) {
         $actual = Composer\InstalledVersions::getPrettyVersion($package);
         if ($actual !== $expected) { fwrite(STDERR, "Unexpected version for $package: $actual\n"); exit(1); }
       }
@@ -173,7 +184,7 @@ auth_fixture seed
 PASSWORD_BEFORE=$(password_fingerprint)
 CONFIG_BEFORE=$(x sha256sum /var/www/html/settings/settings.yaml)
 PVC_UID=$(k get pvc "$RELEASE" -o jsonpath='{.metadata.uid}')
-if [[ "$VERSION" == 2.29.0 ]]; then
+if [[ "$VERSION" == 2.29.* ]]; then
   x sh -ec '
     cd /var/www/html
     for path in content themes media; do mkdir "$path/empty-ci-directory"; done
@@ -187,7 +198,7 @@ fi
 BEFORE=$(theme_hashes)
 x sh -ec 'for d in settings media cache plugins data content themes; do touch "/var/www/html/$d/.v2282-marker"; done'
 h upgrade "$RELEASE" "$ROOT/charts/typemill" --reset-then-reuse-values --wait --timeout=300s
-if [[ "$VERSION" == 2.29.0 ]]; then
+if [[ "$VERSION" == 2.29.* ]]; then
   [[ $(edited_files) == "$EDITS_BEFORE" ]] || fail "upgrade overwrote edited content, theme or media"
 fi
 check_runtime
@@ -197,7 +208,7 @@ auth_fixture login
 [[ $(password_fingerprint) == "$PASSWORD_BEFORE" ]] || fail "upgraded administrator password changed"
 [[ $(k get pvc "$RELEASE" -o jsonpath='{.metadata.uid}') == "$PVC_UID" ]] || fail "PVC replaced"
 [[ $(theme_hashes) == "$BEFORE" ]] || fail "persisted theme changed"
-if [[ "$VERSION" == 2.29.0 ]]; then
+if [[ "$VERSION" == 2.29.* ]]; then
   [[ $(edited_files) == "$EDITS_BEFORE" ]] || fail "restart overwrote edited content, theme or media"
 fi
 [[ $(x sha256sum /var/www/html/settings/settings.yaml) == "$CONFIG_BEFORE" ]] || fail "persisted configuration changed"
@@ -299,7 +310,7 @@ h install "$RELEASE" "$ROOT/charts/typemill" --set fullnameOverride="$RELEASE" \
   --set ai.baseUrl=http://127.0.0.1:9/v1 --set ai.model=ci-no-provider-call \
   --set-string ai.temperature= --set ai.outputTokens=128000 \
   --set ai.timeoutSeconds=180 --set ai.reasoningEffort=low "${COMMON[@]}"
-if [[ "$VERSION" == 2.29.0 ]]; then
+if [[ "$VERSION" == 2.29.* ]]; then
   x test ! -e /var/www/html/settings/settings.yaml
   x cmp /var/www/html/settings/public_key.pem /var/www/html/settings.default/public_key.pem
   auth_fixture setup
@@ -338,15 +349,18 @@ ai_settings_state() {
 CONFIG_BEFORE=$(ai_settings_state)
 restart
 [[ $(ai_settings_state) == "$CONFIG_BEFORE" ]] || fail "repeated AI bootstrap changed stored settings"
-if [[ "$VERSION" == 2.29.0 ]]; then
+if [[ "$VERSION" == 2.29.* ]]; then
   auth_fixture login
 fi
 h test "$RELEASE" --logs --timeout=120s
 
-if [[ "$VERSION" == 2.29.0 ]]; then
+if [[ "$VERSION" == 2.29.* ]]; then
   echo "Testing recovery of a previously unconfigured AI-enabled claim"
+  # Chart 2.5.0 already fixed setup. Reproduce the partial state with 2.4.3.
+  mkdir -p "$WORK/ai-baseline"
+  git -C "$ROOT" archive typemill-2.4.3 charts/typemill | tar -x -C "$WORK/ai-baseline"
   RELEASE=ai-upgrade
-  h install "$RELEASE" "$WORK/baseline/charts/typemill" --set fullnameOverride="$RELEASE" \
+  h install "$RELEASE" "$WORK/ai-baseline/charts/typemill" --set fullnameOverride="$RELEASE" \
     --set ai.enabled=true --set ai.adapter=none "${COMMON[@]}"
   x test -s /var/www/html/settings/settings.yaml
   h upgrade "$RELEASE" "$ROOT/charts/typemill" --reset-then-reuse-values --wait --timeout=300s

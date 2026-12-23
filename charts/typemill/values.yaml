@@ -10,7 +10,7 @@ image:
   tag: ""
   # -- Image digest for immutable pinning. If set, this overrides the tag.
   # To use image.tag, explicitly set this to an empty string.
-  digest: "sha256:01c8223476b9c23017a4e38bdcdd5ed75d6d6086f31d16dc352477fc54a471e3"
+  digest: "sha256:766ec1afdbdda242f879861aeb94fdfd4ad39752eede29822886d15705e74c09"
 
 # -- Image pull secrets for private registries
 imagePullSecrets: []
@@ -279,7 +279,7 @@ tests:
     # -- Container image tag for the Helm connectivity test
     tag: "1.38.0"
     # -- Immutable multi-platform digest for the Helm connectivity test image
-    digest: "sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4"
+    digest: "sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5"
     # -- Image pull policy for the Helm connectivity test
     pullPolicy: IfNotPresent
   # -- Resource requests and limits for the Helm connectivity test

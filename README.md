@@ -28,7 +28,7 @@ Use it for handbooks, documentations, manuals, web-novels, traditional websites,
 | **Source** | [GitHub](https://github.com/CodeOpsMS/typemill-helm-chart) |
 | **OCI Registry** | `ghcr.io/codeopsms/helm-charts/typemill` |
 
-The upstream `kixote/typemill` image for Typemill v2.29.0 currently supports Linux/amd64.
+The upstream `kixote/typemill` image for Typemill v2.29.2 currently supports Linux/amd64.
 
 ## Prerequisites
 
@@ -60,6 +60,12 @@ helm install typemill typemill/typemill -f my-values.yaml --namespace typemill -
 ```
 
 See [charts/typemill/README.md](charts/typemill/README.md) for the full parameter reference.
+
+## Typemill v2.29.2 / Chart 2.5.1
+
+This security update includes PHP 8.5.14 and fixes for administrator login,
+password recovery and access to restricted pages. See the
+[upgrade notes](charts/typemill/README.md#typemill-v2292--chart-251).
 
 ## Typemill v2.29.0 / Chart 2.5.0
 
