@@ -20,7 +20,7 @@ tests:
     asserts:
       - equal:
           path: spec.template.spec.containers[0].image
-          value: kixote/typemill@sha256:01c8223476b9c23017a4e38bdcdd5ed75d6d6086f31d16dc352477fc54a471e3
+          value: kixote/typemill@sha256:766ec1afdbdda242f879861aeb94fdfd4ad39752eede29822886d15705e74c09
 
   - it: should fall back to chart appVersion when tag and digest are empty
     set:
@@ -29,7 +29,7 @@ tests:
     asserts:
       - equal:
           path: spec.template.spec.containers[0].image
-          value: kixote/typemill:v2.29.0
+          value: kixote/typemill:v2.29.2
 
   - it: should reject multiple replicas
     set:

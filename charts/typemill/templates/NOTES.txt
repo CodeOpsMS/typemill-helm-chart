@@ -3,7 +3,7 @@ Typemill has been installed!
 Application Version: {{ .Chart.AppVersion }}
 Chart Version: {{ .Chart.Version }}
 
-{{- if and .Release.IsUpgrade (eq .Chart.AppVersion "v2.29.0") }}
+{{- if and .Release.IsUpgrade (eq .Chart.AppVersion "v2.29.0" "v2.29.2") }}
 
 With hiderestrictedpageslive enabled, child pages inherit their folder's access rules.
 Update installed BetterSearch, AskTheDocs and MCP plugins alongside Typemill.

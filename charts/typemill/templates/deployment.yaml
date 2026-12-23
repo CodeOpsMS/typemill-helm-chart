@@ -74,8 +74,13 @@
 {{- $compatibilityVersion = .Chart.AppVersion -}}
 {{- end -}}
 {{- $runCyanineV2271 := and $cyanineV2271Enabled (has $compatibilityVersion (list "v2.27.1" "v2.28.0")) -}}
-{{- $reviewedRootInit := has .Values.image.digest (list "sha256:01c8223476b9c23017a4e38bdcdd5ed75d6d6086f31d16dc352477fc54a471e3" "sha256:ee8d29373681a22a6bbce3f0f16f4fcfe3b145fd5c9e391bce71ec674dbec124") -}}
-{{- $officialV229Tag := and (not .Values.image.digest) (eq .Values.image.repository "kixote/typemill") (eq $compatibilityVersion "v2.29.0") -}}
+{{- /* Reviewed OCI index and linux/amd64 manifest pairs with the same init-server script. */ -}}
+{{- $reviewedRootInit := has .Values.image.digest (list
+  "sha256:01c8223476b9c23017a4e38bdcdd5ed75d6d6086f31d16dc352477fc54a471e3"
+  "sha256:ee8d29373681a22a6bbce3f0f16f4fcfe3b145fd5c9e391bce71ec674dbec124"
+  "sha256:766ec1afdbdda242f879861aeb94fdfd4ad39752eede29822886d15705e74c09"
+  "sha256:20e38bdfdd8bab41a4065d8738a7256ee0ea74f0c275e229a379d574a0ff3f9f") -}}
+{{- $officialV229Tag := and (not .Values.image.digest) (eq .Values.image.repository "kixote/typemill") (eq $compatibilityVersion "v2.29.0" "v2.29.2") -}}
 {{- $useRootInit := and .Values.persistence.enabled (or $reviewedRootInit $officialV229Tag) -}}
 {{- $typemillValues := .Values.typemill | default dict -}}
 {{- $proxyDetection := false -}}

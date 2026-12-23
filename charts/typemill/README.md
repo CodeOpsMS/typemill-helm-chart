@@ -16,7 +16,7 @@ Docker image.
 
 - Kubernetes >= 1.19
 - Helm >= 3.8
-- Linux/amd64 nodes for the upstream Typemill v2.29.0 image
+- Linux/amd64 nodes for the upstream Typemill v2.29.2 image
 - (Optional) An Ingress controller for external access
 - (Optional) A StorageClass for persistent storage
 
@@ -186,12 +186,12 @@ The following table lists the configurable parameters of the Typemill chart and 
 
 #### Image digest pinning
 
-The default Typemill image is pinned to the verified v2.29.0 manifest digest. When `image.digest` is set, it takes precedence over `image.tag`. To use a custom tag, clear the digest explicitly:
+The default Typemill image is pinned to the verified v2.29.2 manifest digest. When `image.digest` is set, it takes precedence over `image.tag`. To use a custom tag, clear the digest explicitly:
 
 ```yaml
 image:
   repository: kixote/typemill
-  tag: v2.29.0
+  tag: v2.29.2
   digest: ""
 ```
 
@@ -471,6 +471,21 @@ Each Typemill user still has to agree to the selected AI provider in the Kixote 
 
 ## Upgrading
 
+### Typemill v2.29.2 / Chart 2.5.1
+
+This release includes the security fixes from
+[Typemill v2.29.1](https://github.com/typemill/typemill/releases/tag/v2.29.1)
+and [v2.29.2](https://github.com/typemill/typemill/releases/tag/v2.29.2).
+Password recovery links expire after one hour. Public API requests now respect
+page restrictions. After upgrading, verify login and form submissions through
+your reverse proxy.
+
+The Linux/amd64 image includes PHP 8.5.14 and uses the same startup script as
+v2.29.0. The chart keeps the empty-volume check for the new image to protect
+edited files during restarts. If you explicitly set `image.digest`, update it to
+`sha256:766ec1afdbdda242f879861aeb94fdfd4ad39752eede29822886d15705e74c09`
+to use this release.
+
 ### Typemill v2.29.0 / Chart 2.5.0
 
 **Check folder permissions before upgrading.** With `hiderestrictedpageslive`
@@ -745,7 +760,7 @@ supplied release values are reapplied:
 ```bash
 helm repo update
 helm upgrade my-typemill typemill/typemill \
-  --version 2.5.0 \
+  --version 2.5.1 \
   --reset-then-reuse-values
 ```
 
@@ -755,13 +770,13 @@ values file and command-line override instead:
 ```bash
 helm repo update
 helm upgrade my-typemill typemill/typemill \
-  --version 2.5.0 \
+  --version 2.5.1 \
   --reset-values \
   --values my-values.yaml
 ```
 
 Review `helm get values my-typemill` first. If `image.digest` was explicitly configured,
-replace it with the v2.29.0 digest or intentionally keep the custom pin.
+replace it with the v2.29.2 digest or intentionally keep the custom pin.
 
 Chart 2.0.0 is a major chart release because it makes previously unsafe or
 unsupported configurations explicit: Typemill is restricted to one replica,
@@ -780,7 +795,7 @@ When overriding the application with a mutable tag, clear the default digest as 
 
 ```bash
 helm upgrade my-typemill typemill/typemill \
-  --set image.tag=v2.29.0 \
+  --set image.tag=v2.29.2 \
   --set image.digest=
 ```
 
