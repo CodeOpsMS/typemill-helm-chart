@@ -57,7 +57,7 @@ tests:
           value: ai-config
       - equal:
           path: spec.template.spec.initContainers[?(@.name == "ai-config")].image
-          value: mikefarah/yq@sha256:4b3d9475d65571d28cbb19544d3820ec2945e4c8b2f18279394282b8dc3a592e
+          value: mikefarah/yq@sha256:fa87b3ad7c976c0bed64906caf15d7038da29b47d70259a613aa7694de6dc71b
       - equal:
           path: spec.template.spec.initContainers[?(@.name == "ai-config")].securityContext.runAsUser
           value: 0
@@ -392,6 +392,15 @@ tests:
               secretKeyRef:
                 name: typemill-ai-secret
                 key: openai-api-key
+
+  - it: should use the default yq tag when the digest is explicitly cleared
+    set:
+      ai.enabled: true
+      ai.initContainer.image.digest: ""
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[?(@.name == "ai-config")].image
+          value: mikefarah/yq:4.55.1
 
   - it: should render custom yq image and pull policy
     set:
