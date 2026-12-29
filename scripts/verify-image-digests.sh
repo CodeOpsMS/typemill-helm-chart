@@ -37,6 +37,24 @@ if [[ $(printf '%s\n' "$tagged_images" | sed '/^$/d' | wc -l | tr -d ' ') -ne 5 
   exit 1
 fi
 
+# Artifact Hub lists one entry per image. The app and ai-defaults share
+# the same entry. Keep the name mapping explicit to catch swapped images.
+expected_images=$(awk -F '|' '
+  $1 == "typemill" { print "typemill|" $2 }
+  $1 == "ai-defaults" { print "typemill|" $2 }
+  $1 == "cyanine-v226-security-migration" { print "typemill-cyanine-v226-migration|" $2 }
+  $1 == "ai-config" { print "yq|" $2 }
+  $1 == "wget" { print "busybox|" $2 }
+' <<<"$tagged_images" | sort -u)
+declared_images=$(yq -r '.annotations."artifacthub.io/images" | from_yaml | .[] | .name + "|" + .image' \
+  "$CHART_DIR/Chart.yaml" | sort)
+metadata_status=0
+if ! diff -u <(echo "$expected_images") <(echo "$declared_images"); then
+  echo "artifacthub.io/images differs from rendered tags (expected above, declared below)" >&2
+  # Still check the registry so a tag-only bump reports both failures.
+  metadata_status=1
+fi
+
 verify_container() {
   local name=$1
   local container_name=$2
@@ -102,3 +120,4 @@ verify_container "Typemill AI defaults" "ai-defaults"
 verify_container "Cyanine v2.26 migration" "cyanine-v226-security-migration"
 verify_container "AI bootstrap" "ai-config"
 verify_container "Helm test" "wget"
+exit "$metadata_status"

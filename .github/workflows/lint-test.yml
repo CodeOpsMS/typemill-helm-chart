@@ -54,8 +54,9 @@ jobs:
           --config .github/ct.yaml
           --target-branch ${{ github.event.repository.default_branch }}
 
-      - name: Verify default image digests against Docker Hub
-        if: steps.list-changed.outputs.changed == 'true' && matrix.helm-version == 'v4.2.3'
+      # Report stale pins and metadata even when ct rejects the chart version.
+      - name: Verify Docker Hub digests and Artifact Hub images
+        if: ${{ !cancelled() && steps.list-changed.outputs.changed == 'true' && matrix.helm-version == 'v4.2.3' }}
         run: scripts/verify-image-digests.sh
 
       - name: Install helm-unittest plugin

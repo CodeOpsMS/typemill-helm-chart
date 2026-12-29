@@ -142,7 +142,7 @@ The following table lists the configurable parameters of the Typemill chart and 
 | `ai.timeoutSeconds` | AI provider request timeout in seconds | `120` |
 | `ai.reasoningEffort` | Reasoning effort for compatible OpenAI-style models (`""`, `none`, `low`, `medium`, `high`) | `""` |
 | `ai.initContainer.image.repository` | yq image used for YAML bootstrap | `mikefarah/yq` |
-| `ai.initContainer.image.tag` | yq image tag | `4.54.1` |
+| `ai.initContainer.image.tag` | yq image tag | `4.55.1` |
 | `ai.initContainer.image.digest` | Immutable yq image digest; overrides tag when set | pinned; see `values.yaml` |
 | `ai.initContainer.securityContext` | Init container security context | `{"runAsGroup":0,"runAsUser":0}` |
 | `ai.initContainer.resources` | Init container resource requests/limits | `{}` |
@@ -471,6 +471,20 @@ Each Typemill user still has to agree to the selected AI provider in the Kixote 
 
 ## Upgrading
 
+### Typemill v2.29.2 / Chart 2.5.2
+
+With `ai.enabled=true`, the `ai-config` init container now uses
+[`mikefarah/yq:4.55.1`](https://github.com/mikefarah/yq/releases/tag/v4.55.1)
+pinned to the multi-architecture OCI index
+`sha256:fa87b3ad7c976c0bed64906caf15d7038da29b47d70259a613aa7694de6dc71b`.
+The Typemill image, first-run setup and merge rules for existing settings and
+secrets are unchanged. With AI disabled, the chart does not run yq.
+
+Follow the [upgrade commands](#upgrade-commands) to load the new defaults.
+If you explicitly set `ai.initContainer.image.digest`, remove that override to
+inherit the chart pin or update it for your chosen image. A nonempty digest
+takes precedence over the tag.
+
 ### Typemill v2.29.2 / Chart 2.5.1
 
 This release includes the security fixes from
@@ -760,7 +774,7 @@ supplied release values are reapplied:
 ```bash
 helm repo update
 helm upgrade my-typemill typemill/typemill \
-  --version 2.5.1 \
+  --version 2.5.2 \
   --reset-then-reuse-values
 ```
 
@@ -770,7 +784,7 @@ values file and command-line override instead:
 ```bash
 helm repo update
 helm upgrade my-typemill typemill/typemill \
-  --version 2.5.1 \
+  --version 2.5.2 \
   --reset-values \
   --values my-values.yaml
 ```

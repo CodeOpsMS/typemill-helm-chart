@@ -61,6 +61,13 @@ helm install typemill typemill/typemill -f my-values.yaml --namespace typemill -
 
 See [charts/typemill/README.md](charts/typemill/README.md) for the full parameter reference.
 
+## Typemill v2.29.2 / Chart 2.5.2
+
+The optional AI bootstrap now uses yq 4.55.1 pinned by its OCI index digest.
+The Typemill image is unchanged. Check the
+[upgrade notes](charts/typemill/README.md#typemill-v2292--chart-252)
+if you override the yq image or reuse release values.
+
 ## Typemill v2.29.2 / Chart 2.5.1
 
 This security update includes PHP 8.5.14 and fixes for administrator login,
@@ -225,6 +232,29 @@ The classic Helm repository is published from the `gh-pages` branch. Do not dele
 If the branch or the published index is missing, restore `gh-pages` from the last known good commit and run the `Release Helm Charts` workflow manually. Repository admins may also need to re-enable GitHub Pages with source `Deploy from a branch`, branch `gh-pages`, folder `/`.
 
 ## Development
+
+### Updating yq or BusyBox
+
+Start from the current release or a tag-only Dependabot branch. Run one update
+per patch release. The helper uses Python 3, curl and Mike Farah's yq v4.
+Choose the reviewed release tag, then check the diff and run the tests.
+
+```bash
+scripts/update-tool-image.py yq 4.55.1
+# For the connectivity test use scripts/update-tool-image.py busybox 1.38.0
+git diff --check
+scripts/verify-image-digests.sh
+helm unittest charts/typemill
+```
+
+The helper updates the tag, index digest, Artifact Hub annotations, tests,
+chart version and current reference documentation. Review the release notes
+and security classification before merging. The Typemill application and the
+historical migration image are outside this helper's scope.
+
+CI compares rendered tags with the named Artifact Hub entries and checks
+pins against Docker Hub even if the chart version check fails. The verifier
+uses Helm, curl, jq and Mike Farah's yq v4.
 
 ### Linting
 
